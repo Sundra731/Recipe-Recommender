@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe Recommender</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .input-section {
+            margin-bottom: 40px;
+            text-align: center;
+        }
+        
+        .input-container {
+            display: flex;
+            gap: 15px;
+            max-width: 600px;
+            margin: 0 auto;
+            flex-wrap: wrap;
+        }
+        
+        #ingredients-input {
+            flex: 1;
+            min-width: 250px;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        #ingredients-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        #suggest-btn {
+            padding: 15px 30px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 150px;
+        }
+        
+        #suggest-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        #suggest-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+            color: #667eea;
+            font-size: 18px;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .recipes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-top: 30px;
+        }
+        
+        .recipe-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            border: 1px solid #f0f0f0;
+        }
+        
+        .recipe-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        
+        .recipe-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        
+        .recipe-section {
+            margin-bottom: 20px;
+        }
+        
+        .recipe-section h3 {
+            font-size: 1rem;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .ingredients-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .ingredients-list li {
+            padding: 5px 0;
+            padding-left: 20px;
+            position: relative;
+            color: #555;
+        }
+        
+        .ingredients-list li::before {
+            content: "•";
+            color: #667eea;
+            font-weight: bold;
+            position: absolute;
+            left: 0;
+        }
+        
+        .steps-list {
+            list-style: none;
+            padding: 0;
+            counter-reset: step-counter;
+        }
+        
+        .steps-list li {
+            padding: 8px 0;
+            padding-left: 35px;
+            position: relative;
+            color: #555;
+            line-height: 1.5;
+            counter-increment: step-counter;
+        }
+        
+        .steps-list li::before {
+            content: counter(step-counter);
+            background: #667eea;
+            color: white;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            left: 0;
+            top: 8px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .error {
+            background: #ffe6e6;
+            color: #d63031;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+            border: 1px solid #ffb3b3;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+                margin-bottom: 20px;
+            }
+            
+            .input-container {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            #ingredients-input,
+            #suggest-btn {
+                width: 100%;
+                min-width: unset;
+            }
+            
+            .recipes-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .recipe-card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍳 Recipe Recommender</h1>
+        
+        <div class="input-section">
+            <div class="input-container">
+                <input 
+                    type="text" 
+                    id="ingredients-input" 
+                    placeholder="Enter ingredients (e.g., chicken, tomatoes, onions)"
+                    autocomplete="off"
+                >
+                <button id="suggest-btn">Suggest Recipes</button>
+            </div>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                Finding delicious recipes for you...
+            </div>
+        </div>
+        
+        <div id="error-container"></div>
+        <div class="recipes-grid" id="recipes-container"></div>
+    </div>
+
+    <script>
+        const ingredientsInput = document.getElementById('ingredients-input');
+        const suggestBtn = document.getElementById('suggest-btn');
+        const loading = document.getElementById('loading');
+        const recipesContainer = document.getElementById('recipes-container');
+        const errorContainer = document.getElementById('error-container');
+
+        // Fallback recipes
+        const fallbackRecipes = [
+            {
+                title: "Simple Pasta with Garlic",
+                ingredients: ["Pasta", "Garlic", "Olive oil", "Salt", "Pepper"],
+                steps: [
+                    "Cook pasta according to package instructions",
+                    "Heat olive oil in a pan and sauté minced garlic",
+                    "Toss cooked pasta with garlic oil",
+                    "Season with salt and pepper to taste"
+                ]
+            },
+            {
+                title: "Basic Vegetable Stir Fry",
+                ingredients: ["Mixed vegetables", "Soy sauce", "Oil", "Garlic", "Ginger"],
+                steps: [
+                    "Heat oil in a wok or large pan",
+                    "Add garlic and ginger, stir for 30 seconds",
+                    "Add vegetables and stir-fry for 3-5 minutes",
+                    "Add soy sauce and toss to combine"
+                ]
+            },
+            {
+                title: "Classic Scrambled Eggs",
+                ingredients: ["Eggs", "Butter", "Salt", "Pepper", "Milk"],
+                steps: [
+                    "Crack eggs into a bowl and whisk with milk",
+                    "Heat butter in a non-stick pan over low heat",
+                    "Pour in eggs and gently stir continuously",
+                    "Season with salt and pepper when almost set"
+                ]
+            }
+        ];
+
+        // Simulate API call (since we can't actually deploy serverless functions in this environment)
+        async function callRecipeAPI(ingredients) {
+            // In a real deployment, this would call your serverless function
+            // For demonstration, we'll simulate the API response
+            
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // Simulate AI-generated recipes based on ingredients
+                    const baseRecipes = [
+                        {
+                            title: `${ingredients} Skillet`,
+                            ingredients: [ingredients, "Olive oil", "Salt", "Pepper", "Herbs"],
+                            steps: [
+                                `Prepare and chop ${ingredients}`,
+                                "Heat olive oil in a large skillet",
+                                `Add ${ingredients} and cook until tender`,
+                                "Season with salt, pepper, and herbs to taste"
+                            ]
+                        },
+                        {
+                            title: `Roasted ${ingredients} Delight`,
+                            ingredients: [ingredients, "Garlic", "Lemon", "Olive oil", "Thyme"],
+                            steps: [
+                                "Preheat oven to 400°F (200°C)",
+                                `Cut ${ingredients} into even pieces`,
+                                "Toss with olive oil, garlic, and thyme",
+                                "Roast for 25-30 minutes until golden"
+                            ]
+                        },
+                        {
+                            title: `${ingredients} Soup`,
+                            ingredients: [ingredients, "Broth", "Onion", "Carrots", "Celery"],
+                            steps: [
+                                "Sauté onion, carrots, and celery",
+                                `Add ${ingredients} and broth`,
+                                "Simmer for 20-25 minutes",
+                                "Season and serve hot"
+                            ]
+                        }
+                    ];
+                    
+                    resolve({ recipes: baseRecipes });
+                }, 1500); // Simulate API delay
+            });
+        }
+
+        function displayRecipes(recipes) {
+            recipesContainer.innerHTML = '';
+            
+            recipes.forEach(recipe => {
+                const card = document.createElement('div');
+                card.className = 'recipe-card';
+                
+                const ingredientsList = recipe.ingredients
+                    .map(ingredient => `<li>${ingredient}</li>`)
+                    .join('');
+                
+                const stepsList = recipe.steps
+                    .map(step => `<li>${step}</li>`)
+                    .join('');
+                
+                card.innerHTML = `
+                    <h2 class="recipe-title">${recipe.title}</h2>
+                    <div class="recipe-section">
+                        <h3>Ingredients</h3>
+                        <ul class="ingredients-list">${ingredientsList}</ul>
+                    </div>
+                    <div class="recipe-section">
+                        <h3>Instructions</h3>
+                        <ol class="steps-list">${stepsList}</ol>
+                    </div>
+                `;
+                
+                recipesContainer.appendChild(card);
+            });
+        }
+
+        function showError(message) {
+            errorContainer.innerHTML = `<div class="error">${message}</div>`;
+            setTimeout(() => {
+                errorContainer.innerHTML = '';
+            }, 5000);
+        }
+
+        async function handleSuggestRecipes() {
+            const ingredients = ingredientsInput.value.trim();
+            
+            if (!ingredients) {
+                showError('Please enter some ingredients first!');
+                return;
+            }
+            
+            // Show loading state
+            loading.style.display = 'block';
+            suggestBtn.disabled = true;
+            errorContainer.innerHTML = '';
+            recipesContainer.innerHTML = '';
+            
+            try {
+                const response = await callRecipeAPI(ingredients);
+                displayRecipes(response.recipes);
+            } catch (error) {
+                console.error('API Error:', error);
+                showError('Failed to get recipe suggestions. Showing some basic recipes instead.');
+                displayRecipes(fallbackRecipes);
+            } finally {
+                loading.style.display = 'none';
+                suggestBtn.disabled = false;
+            }
+        }
+
+        // Event listeners
+        suggestBtn.addEventListener('click', handleSuggestRecipes);
+        
+        ingredientsInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleSuggestRecipes();
+            }
+        });
+
+        // Auto-focus input on load
+        ingredientsInput.focus();
+    </script>
+</body>
+</html>
